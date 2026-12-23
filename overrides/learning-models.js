@@ -45,7 +45,7 @@
       tile.lastDraw=now;
       const w=Math.round(tile.canvas.clientWidth),h=Math.round(tile.canvas.clientHeight);
       if(!w||!h)continue;
-      const scale=Math.min(devicePixelRatio||1,1.65,(tile.gym?1500:680)/w);
+      const scale=Math.min(devicePixelRatio||1,1.75,(tile.gym?1680:720)/w);
       const dw=Math.round(w*scale),dh=Math.round(h*scale);
       if(tile.canvas.width!==dw||tile.canvas.height!==dh){tile.canvas.width=dw;tile.canvas.height=dh;}
       if(renderer.domElement.width!==dw||renderer.domElement.height!==dh)renderer.setSize(dw,dh,false);
@@ -137,7 +137,7 @@
       },{signal});
       const tools=gym||preview;
       tools?.addEventListener('click',event=>{
-        const button=event.target.closest('[data-model-zoom]');
+        const button=event.target.closest('button[data-model-zoom]');
         if(button&&canvas.dataset.modelReady)zoom(Number(button.dataset.modelZoom)>0?.8:1.25);
       },{signal});
       const feature=()=>{if(active===state&&!gym){state.feature=tile;refresh();}};
@@ -251,7 +251,7 @@
     const view=[['-1','↶',t('向左旋转','Rotate left')],['1','↷',t('向右旋转','Rotate right')],['reset','⟲',t('复位视角','Reset view')]];
     return `<figure class="bm-course-gym" data-course-gym data-zone="${selected}" aria-label="${t('3D 健身房','3D gym')}">
       <div class="bm-gym-stage" role="group" aria-label="${t('健身房模型','Gym model')}" aria-describedby="pd-model-hint">
-        <img src="assets/learning-models/course-gym.webp?v=detail-20261112-1" alt="" decoding="async">
+        <img src="assets/learning-models/course-gym.webp?v=blender-rebuild-1" alt="" decoding="async">
         <canvas data-learning-model="course-gym" aria-hidden="true"></canvas>
       </div>
       <div class="bm-gym-zones" role="group" aria-label="${t('训练分区','Training zones')}">${zones.map(zone=>button(zone,true)).join('')}</div>

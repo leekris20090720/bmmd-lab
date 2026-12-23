@@ -27,8 +27,12 @@
       stack: material('weight plates', 0x4b5359, .63, .49),
       yellow: material('adjustment pin', 0xe9b52b, .22, .43),
       cable: material('cable schematic', 0x293239, .3, .49) };
-    BM.ModelViewTools?.finish(T,[M.frame,M.edge,M.stack],'metal',.018);
-    BM.ModelViewTools?.finish(T,[M.pad,M.seam,M.rubber,M.shroud],'matte',.024);
+    BM.ModelViewTools?.finish(T,[M.frame,M.shroud],'powder',.024);
+    BM.ModelViewTools?.finish(T,[M.edge],'brushed',.023);
+    BM.ModelViewTools?.finish(T,[M.stack],'cast',.025);
+    BM.ModelViewTools?.finish(T,[M.pad,M.seam],'leather',.029);
+    BM.ModelViewTools?.finish(T,[M.rubber],'rubber',.027);
+    const hardware = BM.BlenderParts?.geometry;
     const vec = (x, y, z) => new T.Vector3(x * S, y * S + ground, -z * S);
     const local = (a) => new T.Vector3(a[0], a[1], -a[2]).multiplyScalar(S);
     const assembly = (name, offset) => {
@@ -50,23 +54,35 @@
       node.castShadow = true; node.receiveShadow = true; parent.add(node);
       if (name) parts[name] = node; return node;
     };
-    const box = (name, size, p, mat = M.frame, parent = assemblies.frame.node, radius = .018, relative = false) =>
-      mesh(name, new RoundedBoxGeometry(...size.map(n => n * S), 3, Math.min(radius, ...size.map(n => n / 3)) * S), mat, relative ? local(p) : vec(...p), parent);
-    const cylinder = (name, radius, length, p, mat = M.edge, parent = assemblies.frame.node, relative = false, axis = 'z') => {
-      const node = mesh(name, new T.CylinderGeometry(radius * S, radius * S, length * S, 24, 1), mat, relative ? local(p) : vec(...p), parent);
+    const box = (name, size, p, mat = M.frame, parent = assemblies.frame.node, radius = .018, relative = false) => {
+      const dimensions = size.map(n => n * S);
+      const geometry = hardware?.(mat === M.pad ? 'Cushion' : 'Frame', ...dimensions) ||
+        new RoundedBoxGeometry(...dimensions, 3, Math.min(radius, ...size.map(n => n / 3)) * S);
+      return mesh(name, geometry, mat, relative ? local(p) : vec(...p), parent);
+    };
+    const cylinder = (name, radius, length, p, mat = M.edge, parent = assemblies.frame.node, relative = false, axis = 'z', shape) => {
+      const diameter = radius * 2 * S;
+      const geometry = (shape && hardware?.(shape, diameter, length * S, diameter)) ||
+        new T.CylinderGeometry(radius * S, radius * S, length * S, 24, 1);
+      const node = mesh(name, geometry, mat, relative ? local(p) : vec(...p), parent);
       if (axis === 'z') node.rotation.x = Math.PI / 2;
       if (axis === 'x') node.rotation.z = Math.PI / 2;
       return node;
     };
     const rod = (name, a, b, radius, mat, parent, relative = false) => {
       const start = relative ? local(a) : vec(...a), end = relative ? local(b) : vec(...b);
-      const node = mesh(name, new T.CylinderGeometry(radius * S, radius * S, 1, 12), mat, null, parent);
+      const diameter = 2 * radius * S;
+      const geometry = (name.startsWith('handle') && hardware?.('Grip', diameter, 1, diameter)) ||
+        new T.CylinderGeometry(radius * S, radius * S, 1, 12);
+      const node = mesh(name, geometry, mat, null, parent);
       align(node, start, end); return node;
     };
     function align(node, a, b) { const delta = b.clone().sub(a); node.position.copy(a).add(b).multiplyScalar(.5); node.scale.y = delta.length(); node.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize()); }
     const beam = (name, a, b, width = .065, depth = .065, parent = assemblies.frame.node) => {
       const start = vec(...a), end = vec(...b), delta = end.clone().sub(start);
-      const node = mesh(name, new RoundedBoxGeometry(delta.length(), width * S, depth * S, 3, .012 * S), M.frame, start.add(end).multiplyScalar(.5), parent);
+      const geometry = hardware?.('Frame', delta.length(), width * S, depth * S) ||
+        new RoundedBoxGeometry(delta.length(), width * S, depth * S, 3, .012 * S);
+      const node = mesh(name, geometry, M.frame, start.add(end).multiplyScalar(.5), parent);
       node.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), delta.normalize()); return node;
     };
     // Low runner, inclined front support, rear upright and lateral connectors.
@@ -117,12 +133,12 @@
     const armPivot = new T.Group(); armPivot.name = 'Knee-axis rotating assembly'; armPivot.position.copy(origin); assemblies.motion.node.add(armPivot); parts.armPivot = armPivot;
     box('workArm', [.075, .285, .05], [0, -.115, 0], M.frame, armPivot, .025, true);
     box('kicker', [.044, .17, .043], [.007, -.285, 0], M.edge, armPivot, .008, true);
-    cylinder('axisCap', .058, .075, [0, 0, .075], M.edge, armPivot, true);
+    cylinder('axisCap', .058, .075, [0, 0, .075], M.edge, armPivot, true, 'z', 'Socket');
     cylinder('armPin', .014, .075, [.012, -.222, .055], M.yellow, armPivot, true);
     const roller = new T.Group(); roller.name = 'Two independent shin pads'; roller.position.copy(local([.012, -D.armLength, .145])); armPivot.add(roller); parts.shinRoll = roller;
     cylinder('rollerShaft', .019, .59, [0, 0, 0], M.edge, roller, true);
     [-.162, .162].forEach((z, i) => {
-      cylinder('shinPad' + i, D.rollerRadius, D.rollerWidth, [0, 0, z], M.pad, roller, true);
+      cylinder('shinPad' + i, D.rollerRadius, D.rollerWidth, [0, 0, z], M.rubber, roller, true, 'z', 'Roller');
       [-1, 1].forEach((side, j) => cylinder('rollerCap' + i + j, .067, .008, [0, 0, z + side * (D.rollerWidth / 2 + .003)], M.rubber, roller, true));
     });
     // Opaque cam envelope inferred from the assembly drawing. It is deliberately
@@ -131,7 +147,7 @@
     rod('camBracket', [0, 0, -.08], [.004, -.22, -.08], .017, M.edge, cam, true);
     const camDisk = cylinder('camDisk', .103, .018, [.004, -.225, -.08], M.shroud, cam, true); camDisk.geometry.scale(.82, 1, 1.3);
     cylinder('camFastener', .012, .024, [.004, -.225, -.06], M.edge, cam, true);
-    const pulley = cylinder('guidePulley', .038, .045, [-.41, .28, .0], M.rubber, assemblies.transmission.node);
+    const pulley = cylinder('guidePulley', .038, .045, [-.41, .28, .0], M.rubber, assemblies.transmission.node, false, 'z', 'Sheave');
     parts.cableA = rod('cableA', [D.towerX, .20, D.towerZ + .1], [-.41, .28, .0], .0032, M.cable, assemblies.transmission.node);
     parts.cableB = rod('cableB', [-.41, .28, .0], [.27, .41, .04], .0032, M.cable, assemblies.transmission.node);
     const attachment = new T.Object3D(); attachment.position.copy(local([-.06, -.265, -.08])); cam.add(attachment);

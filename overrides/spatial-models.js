@@ -32,12 +32,17 @@
     const make=(color,metalness,roughness)=>new T.MeshStandardMaterial({color,metalness,roughness});
     const chrome=make(0xb8becb,.82,.25), graphite=make(0x44444e,.72,.29);
     const ceramic=make(0x484552,.24,.46), rubber=make(0x15161e,.04,.78);
-    const bronze=make(0xc68a60,.67,.29), platform=make(0x292835,.55,.36);
-    B.ModelViewTools?.finish(T,[chrome,graphite,bronze],'metal',.023);
-    B.ModelViewTools?.finish(T,[ceramic,rubber,platform],'matte',.031);
+    const bronze=make(0xc68a60,.67,.29), platform=make(0x292835,.31,.56);
+    B.ModelViewTools?.finish(T,[chrome,bronze],'brushed',.024);
+    B.ModelViewTools?.finish(T,[graphite],'powder',.027);
+    B.ModelViewTools?.finish(T,[platform],'powder',.007);
+    B.ModelViewTools?.finish(T,[ceramic],'leather',.029);
+    B.ModelViewTools?.finish(T,[rubber],'rubber',.028);
+    const hardware=B.BlenderParts?.geometry;
     const ink=new T.MeshBasicMaterial({color:0x191821}), glow=new T.MeshBasicMaterial({color:0xe0a67e});
     const softLight=new T.MeshBasicMaterial({color:0x6a627f}), selected=new T.MeshBasicMaterial({color:0xffd1a3});
     const unitCylinder=new T.CylinderGeometry(1,1,1,32);
+    const gripCylinder=hardware?.('Grip',2,1,2);
     const plane=new T.PlaneGeometry(1,1);
     const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=96;
     const ctx=shadowCanvas.getContext('2d'),fill=ctx.createRadialGradient(48,48,5,48,48,47);
@@ -51,10 +56,13 @@
       const result=new T.Group();result.position.set(x,y,z);parent.add(result);return result;
     }
     function soft(parent,material,x,y,z,w,h,d){
-      return mesh(parent,new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d)*.43),material,x,y,z);
+      const kind=material===ceramic?'Cushion':'Frame';
+      const shape=hardware?.(kind,w,h,d)||new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d)*.43);
+      return mesh(parent,shape,material,x,y,z);
     }
-    function cylinder(parent,material,x,y,z,r,h,axis='y'){
-      const result=mesh(parent,unitCylinder,material,x,y,z);result.scale.set(r,h,r);
+    function cylinder(parent,material,x,y,z,r,h,axis='y',kind){
+      const shape=kind?hardware?.(kind,2,1,2):material===rubber&&h>r*2.6?gripCylinder:undefined;
+      const result=mesh(parent,shape||unitCylinder,material,x,y,z);result.scale.set(r,h,r);
       if(axis==='z')result.rotation.x=Math.PI/2;
       if(axis==='x')result.rotation.z=Math.PI/2;
       return result;
@@ -84,7 +92,9 @@
     }
     function capsule(parent,r,w,d){
       const plinth=group(parent);
-      const tile=turned(plinth,platform,[[0,-.27],[r-.21,-.27],[r-.10,-.24],[r-.035,-.16],[r,-.09],[r-.015,-.035],[r-.11,0],[0,0]]);
+      const molded=hardware?.('Plinth',r*2,.27,r*2);
+      const tile=molded?mesh(plinth,molded,platform,0,-.135):
+        turned(plinth,platform,[[0,-.27],[r-.21,-.27],[r-.10,-.24],[r-.035,-.16],[r,-.09],[r-.015,-.035],[r-.11,0],[0,0]]);
       const mark=band(plinth,softLight,r-.07,.018,-.09);
       plinth.scale.set(w,1,d);
       return {tile,mark};
@@ -92,9 +102,11 @@
     function wheel(parent,x,y,z,r,axis='z'){
       const hub=group(parent,x,y,z);
       if(axis==='x')hub.rotation.y=Math.PI/2;
-      turned(hub,graphite,[[0,-.13],[r*.82,-.13],[r*.95,-.11],[r,-.075],[r*.96,-.037],[r*.86,0],[r*.96,.037],[r,.075],[r*.95,.11],[r*.82,.13],[0,.13]],0,0,0,'z',40);
+      const sheave=hardware?.('Sheave',r*2,.26,r*2);
+      if(sheave)mesh(hub,sheave.rotateX(Math.PI/2),graphite);
+      else turned(hub,graphite,[[0,-.13],[r*.82,-.13],[r*.95,-.11],[r,-.075],[r*.96,-.037],[r*.86,0],[r*.96,.037],[r,.075],[r*.95,.11],[r*.82,.13],[0,.13]],0,0,0,'z',40);
       turned(hub,chrome,[[r*.38,.13],[r*.40,.16],[r*.71,.16],[r*.79,.13]],0,0,0,'z',40);
-      cylinder(hub,bronze,0,0,.16,r*.24,.055,'z');
+      cylinder(hub,bronze,0,0,.16,r*.24,.055,'z','Socket');
     }
     function bench(parent){
       const frame=group(parent,-.22,0,.24);
@@ -203,8 +215,8 @@
       for(const x of [.85,1.11])rod(parent,chrome,[x,.22,-.73],[x,1.73,-.73],.023);
       wheel(parent,.74,1.10,.46,.28,'x');
       tube(parent,chrome,[[.73,1.09,.48],[.74,.75,.69],[.74,.47,.96],[.60,.43,1.06]],.058,18);
-      cylinder(parent,rubber,.17,.43,1.06,.143,.88,'x');
-      cylinder(parent,bronze,-.29,.43,1.06,.081,.055,'x');
+      cylinder(parent,rubber,.17,.43,1.06,.143,.88,'x','Roller');
+      cylinder(parent,bronze,-.29,.43,1.06,.081,.055,'x','Collar');
       tube(parent,bronze,[[.98,1.66,-.72],[.99,1.93,-.71],[.88,1.94,-.23],[.76,1.33,.33]],.016,24);
     }
     function rowingStation(parent){
@@ -422,8 +434,8 @@
       function barbell(parent,y,z,radius){
         rod(parent,chrome,[-1.65,y,z],[1.65,y,z],.044);
         for(const side of [-1,1]){
-          cylinder(parent,graphite,side*1.25,y,z,radius,.14,'x');
-          cylinder(parent,bronze,side*1.39,y,z,radius*.39,.13,'x');
+          cylinder(parent,graphite,side*1.25,y,z,radius,.14,'x','Weight');
+          cylinder(parent,bronze,side*1.39,y,z,radius*.39,.13,'x','Collar');
         }
       }
       function barbellStation(squat){

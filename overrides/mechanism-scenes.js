@@ -22,10 +22,12 @@
       parent.add(node);
       return node;
     }
+    const hardware = B.BlenderParts?.geometry;
     const soft = (parent, finish,x,y,z,w,h,d) =>
-      mesh(parent,new RoundedBoxGeometry(w,h,d,3,Math.min(w,h,d)*.43),finish,x,y,z);
-    function round(parent, finish,x,y,z,r,h,axis='y') {
-      const node = mesh(parent,cylinder,finish,x,y,z);
+      mesh(parent,hardware?.('Frame',w,h,d)||new RoundedBoxGeometry(w,h,d,3,Math.min(w,h,d)*.43),finish,x,y,z);
+    function round(parent, finish,x,y,z,r,h,axis='y',kind) {
+      const shape = kind && hardware?.(kind,2,1,2);
+      const node = mesh(parent,shape||cylinder,finish,x,y,z);
       node.scale.set(r,h,r);
       if(axis==='z')node.rotation.x=Math.PI/2;
       if(axis==='x')node.rotation.z=Math.PI/2;
@@ -67,7 +69,9 @@
     }
     function plinth(w=1,d=.67) {
       const outline=[[0,-.28],[2.50,-.28],[2.65,-.23],[2.72,-.14],[2.72,-.07],[2.62,0],[0,0]];
-      const base=mesh(world,new T.LatheGeometry(outline.map(([r,y])=>new T.Vector2(r,y)),72),'platform');
+      const molded=hardware?.('Plinth',5.44,.28,5.44);
+      const base=molded?mesh(world,molded,'platform',0,-.14):
+        mesh(world,new T.LatheGeometry(outline.map(([r,y])=>new T.Vector2(r,y)),72),'platform');
       base.scale.set(w,1,d);
       const rim=mesh(world,new T.TorusGeometry(2.65,.014,8,72),'trim',0,-.12,0);
       rim.rotation.x=-Math.PI/2;
@@ -75,12 +79,12 @@
     }
     function wheel(parent,x,y,z,r) {
       const part=G(parent,x,y,z);
-      round(part,'graphite',0,0,0,r,.19,'z');
+      round(part,'graphite',0,0,0,r,.19,'z','Sheave');
       for(const side of [-1,1]) {
         round(part,'chrome',0,0,side*.092,r*.96,.035,'z');
         round(part,'graphite',0,0,side*.116,r*.82,.025,'z');
       }
-      round(part,'bronze',0,0,.148,r*.28,.08,'z');
+      round(part,'bronze',0,0,.148,r*.28,.08,'z','Socket');
       for(let k=0;k<5;k++){
         const angle=k*Math.PI*2/5;
         round(part,'rubber',Math.cos(angle)*r*.53,Math.sin(angle)*r*.53,.138,r*.11,.026,'z');
@@ -93,7 +97,7 @@
     }
     function grip(parent,x,y,z,w=.7) {
       round(parent,'chrome',x,y,z,.084,w,'z');
-      round(parent,'rubber',x,y,z,.121,w*.85,'z');
+      round(parent,'rubber',x,y,z,.121,w*.85,'z','Grip');
     }
     function vectorScene() {
       plinth();

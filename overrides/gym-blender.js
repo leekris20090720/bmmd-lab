@@ -3,7 +3,7 @@
   'use strict';
   const B=window.BM;
   const base=new URL('.',document.currentScript.src);
-  const version='detail-20261112-1';
+  const version='blender-rebuild-1';
   const file=new URL('assets/learning-models/course-gym.blender.glb.gz',base);
   file.searchParams.set('v',version);
   const zoneIds=['chest','back','shoulder','legs'];
@@ -93,10 +93,10 @@
     const scene=new T.Scene();
     B.lightSpatialScene(T,renderer,scene);
     const [fill,key,rim]=scene.children.filter(child=>child.isLight);
-    scene.environmentIntensity=1.00;
-    fill.color.setHex(0xe4ddf2);fill.groundColor.setHex(0x38323b);fill.intensity=1.22;
-    key.color.setHex(0xffe2ce);key.intensity=2.65;key.position.set(-6,12,9);
-    rim.color.setHex(0xc4bfdc);rim.intensity=2.22;rim.position.set(5,7,-8);
+    scene.environmentIntensity=1.15;
+    fill.color.setHex(0xe9e4ef);fill.groundColor.setHex(0x3c3639);fill.intensity=1.32;
+    key.color.setHex(0xffebda);key.intensity=2.82;key.position.set(-6,12,9);
+    rim.color.setHex(0xc4c6df);rim.intensity=2.22;rim.position.set(5,7,-8);
     key.castShadow=true;
     key.shadow.mapSize.set(1536,1536);
     key.shadow.camera.left=-10;key.shadow.camera.right=10;

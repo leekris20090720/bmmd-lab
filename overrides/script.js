@@ -4270,8 +4270,10 @@ async function initializeDigitalTwin() {
   const equipmentGold = new THREE.MeshPhysicalMaterial({ color: 0xc9a44d, metalness: .84, roughness: .22, clearcoat: .72 });
   const insigniaUpholstery = new THREE.MeshPhysicalMaterial({ color: 0xb8242f, metalness: .02, roughness: .5, clearcoat: .4 });
 
-  BM.ModelViewTools?.finish(THREE, [equipmentFrame, equipmentSteel, equipmentAxiomSilver, equipmentHammerGraphite, equipmentGold], 'metal', .018);
-  BM.ModelViewTools?.finish(THREE, [equipmentPad, equipmentRedUpholstery, equipmentRubber, insigniaUpholstery], 'matte', .025);
+  BM.ModelViewTools?.finish(THREE, [equipmentSteel, equipmentGold], 'brushed', .023);
+  BM.ModelViewTools?.finish(THREE, [equipmentFrame, equipmentAxiomSilver, equipmentHammerGraphite], 'powder', .025);
+  BM.ModelViewTools?.finish(THREE, [equipmentPad, equipmentRedUpholstery, insigniaUpholstery], 'leather', .029);
+  BM.ModelViewTools?.finish(THREE, [equipmentRubber], 'rubber', .027);
 
   function buildCommercialEquipmentRig(sceneKey, def = null, index = 0) {
     if (sceneKey === 'cam' && BM.EquipmentModels?.createOPLE) {
@@ -4296,8 +4298,11 @@ async function initializeDigitalTwin() {
     const moving = new THREE.Group();
     group.add(moving);
 
-    const box = (name, size, pos, mat = equipmentFrame, radius = .045, parent = group) => {
-      const mesh = new THREE.Mesh(new RoundedBoxGeometry(size[0], size[1], size[2], 5, Math.min(radius, ...size.map((n) => n / 3))), mat);
+    const hardware = BM.BlenderParts?.geometry;
+    const box = (name, size, pos, mat = equipmentFrame, radius = .045, parent = group, shape = 'Frame') => {
+      const geometry = hardware?.(shape, ...size) ||
+        new RoundedBoxGeometry(...size, 5, Math.min(radius, ...size.map(n => n / 3)));
+      const mesh = new THREE.Mesh(geometry, mat);
       mesh.position.set(...pos); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); if (name) parts[name] = mesh; return mesh;
     };
     const tube = (name, a, b, radius = .045, mat = equipmentFrame, parent = group) => {
@@ -4308,10 +4313,9 @@ async function initializeDigitalTwin() {
       const start = new THREE.Vector3(...a);
       const end = new THREE.Vector3(...b);
       const delta = new THREE.Vector3().subVectors(end, start);
-      const mesh = new THREE.Mesh(
-        new RoundedBoxGeometry(delta.length(), section[0], section[1], 4, Math.min(.035, section[0] / 4, section[1] / 4)),
-        mat
-      );
+      const geometry = hardware?.('Frame', delta.length(), ...section) ||
+        new RoundedBoxGeometry(delta.length(), ...section, 4, Math.min(.035, section[0] / 4, section[1] / 4));
+      const mesh = new THREE.Mesh(geometry, mat);
       mesh.position.copy(start).add(end).multiplyScalar(.5);
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), delta.normalize());
       mesh.castShadow = true;
@@ -4340,6 +4344,14 @@ async function initializeDigitalTwin() {
       axle.rotation.x = Math.PI / 2;
       axle.position.copy(housing.position);
       parent.add(axle);
+      for (const side of [-1, 1]) {
+        const socket = hardware?.('Socket', .113, .035, .113);
+        if (!socket) break;
+        const fastener = new THREE.Mesh(socket, equipmentSteel);
+        fastener.position.set(0, 0, side * .226);
+        fastener.rotation.x = side * Math.PI / 2;
+        housing.add(fastener);
+      }
       return housing;
     };
     const dynamicRod = (name, radius = .018, mat = equipmentCable, parent = group) => {
@@ -4347,15 +4359,19 @@ async function initializeDigitalTwin() {
       mesh.castShadow = true; parent.add(mesh); parts[name] = mesh; return mesh;
     };
     const pulley = (name, pos, radius = .2, parent = group, axis = 'z') => {
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(radius, .035, 12, 40), equipmentFrame);
+      const diameter = 2 * (radius + .035);
+      const sheave = hardware?.('Sheave', diameter, .084, diameter)?.rotateX(Math.PI / 2);
+      const wheel = new THREE.Mesh(sheave || new THREE.TorusGeometry(radius, .035, 12, 40), equipmentFrame);
       wheel.position.set(...pos); if (axis === 'x') wheel.rotation.y = Math.PI / 2; if (axis === 'y') wheel.rotation.x = Math.PI / 2;
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .18, 20), equipmentSteel);
+      const hub = new THREE.Mesh(hardware?.('Collar', .11, .18, .11) ||
+        new THREE.CylinderGeometry(.055, .055, .18, 20), equipmentSteel);
       hub.rotation.x = Math.PI / 2; wheel.add(hub); parent.add(wheel); if (name) parts[name] = wheel; return wheel;
     };
-    const plate = (name, pos, scale = 1, parent = group, axis = 'x') => {
-      const g = new THREE.Group(); g.position.set(...pos);
+    const plateBody = (radius) => {
+      const authored = hardware?.(sceneKey === 'barbell-bench' ? 'PolygonWeight' : 'Weight',
+        radius * 2, .11, radius * 2);
+      if (authored) return authored.rotateX(Math.PI / 2);
       const outline = new THREE.Shape();
-      const radius = .34 * scale;
       if (sceneKey === 'barbell-bench') {
         for (let i = 0; i <= 12; i += 1) {
           const angle = i / 12 * Math.PI * 2;
@@ -4372,7 +4388,11 @@ async function initializeDigitalTwin() {
       }
       const geometry = new THREE.ExtrudeGeometry(outline, { depth: .1, bevelEnabled: true, bevelSize: .008, bevelThickness: .005, bevelSegments: 2, curveSegments: 24 });
       geometry.translate(0, 0, -.05);
-      const p = new THREE.Mesh(geometry, equipmentPad);
+      return geometry;
+    };
+    const plate = (name, pos, scale = 1, parent = group, axis = 'x') => {
+      const g = new THREE.Group(); g.position.set(...pos);
+      const p = new THREE.Mesh(plateBody(.34 * scale), equipmentHammerGraphite);
       const hub = new THREE.Mesh(new THREE.TorusGeometry(.063, .009, 8, 24), equipmentSteel);
       if (axis === 'x') { p.rotation.y = Math.PI / 2; hub.rotation.y = Math.PI / 2; }
       g.add(p, hub);
@@ -4385,7 +4405,8 @@ async function initializeDigitalTwin() {
       parent.add(g); if (name) parts[name] = g; return g;
     };
     const handle = (name, pos, length = .55, parent = moving) => {
-      const h = new THREE.Mesh(new THREE.CapsuleGeometry(.055, length, 8, 18), equipmentPad); h.rotation.z = Math.PI / 2; h.position.set(...pos); parent.add(h); parts[name] = h; return h;
+      const shape = hardware?.('Grip', .11, length + .11, .11) || new THREE.CapsuleGeometry(.055, length, 8, 18);
+      const h = new THREE.Mesh(shape, equipmentRubber); h.rotation.z = Math.PI / 2; h.position.set(...pos); parent.add(h); parts[name] = h; return h;
     };
     const strapHandle = (name, pos, parent = moving) => {
       const g = new THREE.Group();
@@ -4401,7 +4422,7 @@ async function initializeDigitalTwin() {
       return g;
     };
     const pad = (name, size, pos, rotationZ = 0, parent = group) => {
-      const p = box(name, size, pos, equipmentPad, .1, parent); p.rotation.z = rotationZ; return p;
+      const p = box(name, size, pos, equipmentPad, .1, parent, 'Cushion'); p.rotation.z = rotationZ; return p;
     };
     const contouredPad = (name, size, pos, rotationZ = 0, parent = group) => {
       const [depth, height, width] = size;
@@ -4422,7 +4443,10 @@ async function initializeDigitalTwin() {
       return cushion;
     };
     const rollerPad = (name, pos, length = .82, radius = .18, parent = group, axis = 'z') => {
-      const roll = new THREE.Mesh(new THREE.CapsuleGeometry(radius, Math.max(.08, length - radius * 2), 8, 20), equipmentPad);
+      const diameter = radius * 2;
+      const shape = hardware?.('Roller', diameter, Math.max(length, diameter + .08), diameter) ||
+        new THREE.CapsuleGeometry(radius, Math.max(.08, length - diameter), 8, 20);
+      const roll = new THREE.Mesh(shape, equipmentRubber);
       if (axis === 'z') roll.rotation.x = Math.PI / 2;
       if (axis === 'x') roll.rotation.z = Math.PI / 2;
       roll.position.set(...pos);

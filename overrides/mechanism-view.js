@@ -41,12 +41,14 @@
     const palette={
       graphite:material(0x44444e,.72,.29), chrome:material(0xb8becb,.82,.25),
       bronze:material(0xc68a60,.67,.29), rubber:material(0x20202a,.08,.73),
-      platform:material(0x292835,.55,.36), trim:material(0x756c87,.65,.33),
+      platform:material(0x292835,.31,.56), trim:material(0x756c87,.65,.33),
       teal:solid(0x55b6ad), copper:solid(0xf2bb96), silver:solid(0xc5d6ef), gold:solid(0xe0ac69),
       arc:new T.LineBasicMaterial({color:0xf2bb96})
     };
-    B.ModelViewTools?.finish(T,[palette.graphite,palette.chrome,palette.bronze],'metal',.019);
-    B.ModelViewTools?.finish(T,[palette.rubber,palette.platform],'matte',.028);
+    B.ModelViewTools?.finish(T,[palette.chrome,palette.bronze],'brushed',.021);
+    B.ModelViewTools?.finish(T,[palette.graphite],'powder',.024);
+    B.ModelViewTools?.finish(T,[palette.platform],'powder',.007);
+    B.ModelViewTools?.finish(T,[palette.rubber],'rubber',.028);
     return {T,canvas,renderer,camera,scene,world,palette,width:0,height:0,rig:null,id:null,count:0};
   }
   function discardModel() {

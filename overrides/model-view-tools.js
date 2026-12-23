@@ -40,7 +40,10 @@
   }
   const textures=new Map();
   function finish(T,materials,type,strength){
-    if(!textures.has(type)){
+    const finishName={metal:'brushed',matte:'rubber'}[type]||type;
+    if(B.BlenderParts?.finish(materials,finishName,Math.min(1,strength*28)))return;
+    const metal=finishName==='brushed';
+    if(!textures.has(finishName)){
       const size=128,data=new Uint8Array(size*size*4);
       let seed=243931;
       const next=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>24)/255;
@@ -48,7 +51,7 @@
         const row=next();
         for(let x=0;x<size;x++){
           const i=(y*size+x)*4;
-          const grain=type==='metal'? .64*row+.36*next() : .63*next()+.37*(.5+.5*Math.sin(x*2.3)*Math.sin(y*2.7));
+          const grain=metal? .64*row+.36*next() : .63*next()+.37*(.5+.5*Math.sin(x*2.3)*Math.sin(y*2.7));
           data[i]=data[i+1]=data[i+2]=Math.round(86+grain*86);data[i+3]=255;
         }
       }
@@ -56,10 +59,10 @@
       map.wrapS=map.wrapT=T.RepeatWrapping;
       map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;
       map.generateMipmaps=true;map.needsUpdate=true;
-      textures.set(type,map);
+      textures.set(finishName,map);
     }
     for(const material of materials){
-      material.bumpMap=textures.get(type);
+      material.bumpMap=textures.get(finishName);
       material.bumpScale=strength;
     }
   }
