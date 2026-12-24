@@ -29,7 +29,12 @@
     reader.setAttribute('aria-label', t('动作知识', 'Movement knowledge'));
     const tabs = create('div', 'pd-course-chapters'); tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', t('学习章节', 'Lesson chapters'));
+    const picker = create('select', 'pd-chapter-picker');
+    picker.setAttribute('aria-label', t('选择学习章节', 'Choose a chapter'));
     const panels = chapters.map((chapter, index) => {
+      const option = doc.createElement('option');
+      option.textContent = t('第 ' + (index+1) + ' 章　', 'Chapter ' + (index+1) + '   ') + t(...chapter.label);
+      picker.append(option);
       const button = create('button', 'pd-course-chapter-tab'); button.type = 'button';
       button.id = 'pd-chapter-tab-' + chapter.key; button.dataset.courseChapter = String(index);
       button.setAttribute('role', 'tab'); button.setAttribute('aria-controls', 'pd-chapter-' + chapter.key);
@@ -49,7 +54,7 @@
     const previous = create('button', 'pd-course-previous'); previous.type = 'button'; previous.textContent = t('← 上一章', '← Previous');
     const count = create('span', 'pd-course-page-count'); count.setAttribute('role', 'status');
     const next = create('button', 'pd-course-next'); next.type = 'button'; next.textContent = t('下一章 →', 'Next →');
-    footer.append(previous, count, next); reader.append(tabs, prose, footer);
+    footer.append(previous, count, next); reader.append(tabs, picker, prose, footer);
     workspace.append(reader, demo); content.append(workspace);
 
     // Keep the existing controls and event bindings; only move their DOM nodes.
@@ -62,6 +67,12 @@
     actions.querySelectorAll('[data-course-view],[data-course-zoom]').forEach(button => tools.append(button));
     const help = demo.querySelector('.pd-course-demo-controls .pd-note'); if (help) tools.append(help);
     views.append(summary, tools); actions.append(views);
+    tools.addEventListener('click', event => {
+      if (picker.offsetWidth && event.target.closest('[data-course-view]')) {
+        views.open = false;
+        summary.focus({ preventScroll:true });
+      }
+    }, { signal });
     const phases = demo.querySelector('.pd-course-phase-strip');
     demo.querySelector('.pd-course-demo-controls').prepend(phases);
 
@@ -79,7 +90,7 @@
       const changed = index !== current;
       const focusInside = changed && panels[current].contains(doc.activeElement);
       scrollPositions[current] = prose.scrollTop;
-      current = index;
+      current = picker.selectedIndex = index;
       panels.forEach((panel, i) => { panel.hidden = i !== current; panel.inert = i !== current; });
       buttons.forEach((button, i) => { button.setAttribute('aria-selected', String(i === current)); button.tabIndex = i === current ? 0 : -1; });
       prose.scrollTop = scrollPositions[current];
@@ -92,8 +103,13 @@
         animation?.cancel();
         animation = panels[current].animate?.([{ opacity: .5, transform: 'translateX(8px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
       }
-      if (notify && changed) onSelect(chapters[current].key);
+      if (notify && changed) {
+        onSelect(chapters[current].key);
+        if (picker.offsetWidth && reader.getBoundingClientRect().top < root.getBoundingClientRect().top)
+          reader.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
     }
+    picker.addEventListener('change', () => select(picker.selectedIndex), { signal });
     tabs.addEventListener('click', event => { const button = event.target.closest('[data-course-chapter]'); if (button) select(Number(button.dataset.courseChapter)); }, { signal });
     tabs.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -120,12 +136,14 @@
     select(0, false);
     return {
       get current() { return chapters[current].key; },
+      get stacked() { return Boolean(picker.offsetWidth); },
       showSection(id) {
         const index = chapters.findIndex(chapter => chapter.sections.includes(id.replace(/^course-/, '')));
         if (index >= 0) {
           select(index);
           const section = doc.getElementById(id), padding = parseFloat(doc.defaultView.getComputedStyle(prose).paddingTop) || 0;
-          if (section) prose.scrollTop += section.getBoundingClientRect().top - prose.getBoundingClientRect().top - padding;
+          if (section && picker.offsetWidth) section.scrollIntoView({block:'start', behavior:'instant'});
+          else if (section) prose.scrollTop += section.getBoundingClientRect().top - prose.getBoundingClientRect().top - padding;
         }
       }
     };

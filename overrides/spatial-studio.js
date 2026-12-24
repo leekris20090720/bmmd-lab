@@ -4,8 +4,8 @@
   const B = window.BM = window.BM || {};
   const t = (z,e) => B.i18n?.getLanguage() === 'en' ? e : z;
   const rooms = {
-    train: {title:['训练','Train'],note:['计划、重量与每一组','Plans, loads and sets'],route:'train/plans',x:-3.62,z:2.54,yaw:-.42},
-    learn: {title:['学习','Learn'],note:['动作课程与力学实验','Movement courses and mechanics experiments'],route:'learn',x:3.62,z:2.54,yaw:.57},
+    train: {title:['训练','Train'],note:['记录每组重量与次数','Log weights and reps'],route:'train/plans',x:-3.62,z:2.54,yaw:-.42},
+    learn: {title:['学习','Learn'],note:['看动作，动手调参数','Watch a movement and adjust its inputs'],route:'learn',x:3.62,z:2.54,yaw:.57},
     lab: {title:['力学实验','Mechanics'],note:['改变参数，验证原理','Change a variable and test it'],route:'learn/experiments',x:-3.62,z:-2.54,yaw:-.52},
     interact: {title:['互动','Explore'],note:['认器械挑战与节奏实验','Equipment quiz and rhythm game'],x:3.62,z:-2.54,yaw:1.22}
   };
@@ -30,7 +30,8 @@
     const room = rooms[id];
     const attrs = mark ? `class="spatial-marker" data-spatial-marker="${id}" tabindex="-1"` : `data-spatial-door="${id}"`;
     const detail = mark ? '' : `<small>${t(...room.note)}</small>`;
-    const body = `<span class="spatial-door-text"><strong>${t(...room.title)}</strong>${detail}</span>${mark?'':'<span class="spatial-arrow" aria-hidden="true">↗</span>'}`;
+    const actions = {train:trainRoute==='train/session'?['继续训练','Resume session']:['训练计划','Training plans'],learn:['课程与实验','Lessons and labs'],interact:['互动展厅','Interactive gallery']};
+    const body = `<span class="spatial-door-text"><strong>${t(...(mark?room.title:actions[id]))}</strong>${detail}</span>${mark?'':'<span class="spatial-arrow" aria-hidden="true">↗</span>'}`;
     return room.route ? `<a ${attrs} href="#${id==='train'&&trainRoute?trainRoute:room.route}">${body}</a>` :
       `<button ${attrs} type="button" data-pd-explore aria-haspopup="dialog">${body}</button>`;
   }
@@ -134,7 +135,7 @@
     const preview=host.classList.contains('pg-model');
     const isWayfinder=instrumentKind==='wayfinder',isBench=instrumentKind==='bench';
     const fit=isWayfinder&&callouts.length?1:Math.max(1,(isHall?1.46:isBench?1.59:preview?1:1.25)/camera.aspect);
-    const radius=(isHall?(compact?30:21.4):isTrace?8.05:isWayfinder?wayfinderDistance():isBench?7.45:isInstrument?6.65:isExhibit?8.55:9.2)*fit*zoom;
+    const radius=(isHall?(compact?30:graphics.width<660?18.3:21.4):isTrace?8.05:isWayfinder?wayfinderDistance():isBench?7.45:isInstrument?6.65:isExhibit?8.55:9.2)*fit*zoom;
     const angle=(isWayfinder?.16:isBench?.11:layout.yaw)+shownTurn+idleYaw;
     const elevation = clamp((isHall?.56:isTrace?.29:isExhibit?.37:isInstrument?isWayfinder?.67:.34:.47)+shownPitch,.22,1.26);
     const center = new T.Vector3(layout.x,isHall?.53:isTrace?1.14:isInstrument?isWayfinder?.05:isBench?1.19:1.05:.89,layout.z);

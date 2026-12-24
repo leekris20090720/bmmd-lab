@@ -120,6 +120,7 @@
       const preview=canvas.closest('.bm-zoom-preview');
       let framing=2.90;
       if(control.closest('.pd-learn-destinations'))framing=2.78;
+      if(control.hasAttribute('data-ex-filter'))framing=2.42;
       if(gym)framing=2.34;
       const tile={canvas,ctx,control,kind,gym,preview,framing,zoom:1,focus:'',waitForModel:Boolean(gym&&!models.has(kind)),yaw:0,pitch:0,dirty:true,visible:false,manual:false};
       tiles.push(tile);resize.observe(canvas);observe.observe(canvas);
@@ -135,9 +136,11 @@
         if(!canvas.dataset.modelReady||!['+','=','-','−'].includes(event.key))return;
         event.preventDefault();zoom(event.key==='+'||event.key==='=' ? .8 : 1.25);
       },{signal});
-      const tools=gym||preview;
+      const filters=preview?.closest('.bm-model-filters');
+      const tools=gym||filters?.parentElement.querySelector('.bm-filter-tools')||preview;
       tools?.addEventListener('click',event=>{
         const button=event.target.closest('button[data-model-zoom]');
+        if(filters&&control.getAttribute('aria-pressed')!=='true')return;
         if(button&&canvas.dataset.modelReady)zoom(Number(button.dataset.modelZoom)>0?.8:1.25);
       },{signal});
       const feature=()=>{if(active===state&&!gym){state.feature=tile;refresh();}};
@@ -145,6 +148,10 @@
       if(gym){
         state.selection=new MutationObserver(refresh);
         state.selection.observe(gym,{attributes:true,attributeFilter:['data-zone']});
+        const toggle=gym.querySelector('.bm-gym-toggle');
+        toggle.addEventListener('click',()=>{
+          toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded')!=='true'));
+        },{signal});
         const selector=gym.querySelector('[data-gym-detail]');
         const reset=()=>{
           tile.yaw=tile.pitch=0;tile.zoom=1;tile.focus='';selector.value='';
@@ -254,16 +261,21 @@
         <img src="assets/learning-models/course-gym.webp?v=blender-rebuild-1" alt="" decoding="async">
         <canvas data-learning-model="course-gym" aria-hidden="true"></canvas>
       </div>
-      <div class="bm-gym-zones" role="group" aria-label="${t('训练分区','Training zones')}">${zones.map(zone=>button(zone,true)).join('')}</div>
+      <div class="bm-gym-zones" role="group" aria-label="${t('训练分区','Training zones')}">${button(all)}${zones.map(zone=>button(zone,true)).join('')}</div>
       <figcaption class="bm-gym-toolbar">
-        ${button(all)}
+        <button type="button" class="bm-gym-toggle" aria-expanded="false" aria-controls="gym-camera">${t('近看与视角','Inspect and rotate')}</button>
+        <div id="gym-camera">
         <p id="pd-model-hint" class="bm-model-hint">${t('点训练区筛选课程。拖动旋转，双指或 + / − 缩放。','Select a training zone to filter courses. Drag to rotate, and pinch or use + / − to zoom.')}</p>
         <label class="bm-gym-detail"><span>${t('近看','Inspect')}</span><select data-gym-detail>${details.map(([key,zh,en])=>`<option value="${key}">${t(zh,en)}</option>`).join('')}</select></label>
         <div class="bm-gym-view" role="group" aria-label="${t('视角','View')}">${B.ModelViewTools.buttons()}${view.map(([id,icon,label])=>`<button type="button" data-gym-view="${id}" title="${label}" aria-label="${label}">${icon}</button>`).join('')}</div>
+        </div>
       </figcaption>
     </figure>`;
   }
-  const filters=(items,label,attr)=>`<div class="bm-model-filters" role="group" aria-label="${B.Product.E(label)}">${items.map(([value,name,kind,count])=>preview(`<button type="button" ${attr}="${value}" aria-pressed="${value==='all'}" aria-describedby="pd-model-hint">${tile(kind,`<span class="bm-model-label"><strong>${B.Product.E(name)}</strong><small>${count}</small></span>`)}</button>`)).join('')}</div>`;
+  const filters=(items,label,attr)=>`<div class="bm-model-filters" role="group" aria-label="${B.Product.E(label)}">${items.map(([value,name,kind,count])=>`<div class="bm-zoom-preview"><button type="button" ${attr}="${value}" aria-pressed="${value==='all'}" aria-describedby="pd-model-hint">${tile(kind,`<span class="bm-model-label"><strong>${B.Product.E(name)}</strong><small>${count}</small></span>`)}</button></div>`).join('')}</div>
+    <div class="bm-filter-tools" role="group" aria-label="${B.Product.t('缩放所选模型','Zoom selected model')}">
+      <span>${B.Product.t('缩放所选模型','Zoom selected model')}</span>${B.ModelViewTools.buttons()}
+    </div>`;
   window.addEventListener('bm:page-ready',e=>{
     if(['learn','learn/courses','learn/experiments'].includes(e.detail.route))mount(document.getElementById('pd-content'));
     else leave();
